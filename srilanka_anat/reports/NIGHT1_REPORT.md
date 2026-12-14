@@ -42,6 +42,21 @@ This file is updated during the night; the last update time is at the bottom.
   Envelope peaks at 15-30 s move out at ~3.2 km/s with distance (Rayleigh group velocity
   of the 1-D model), so the synthetic wavefield looks sensible.
 
+### Dry run of the whole S6-S8 machinery (synthetic, before real data arrived)
+In a scratch root (`/Data/apurba/projects/srilanka_anat_test`), with 4 masters (SL03, SL10,
+SL20, SL28), all pairs >= 60 km treated as kept, and "data" = synthetics in a +-5 %, 60 km
+checkerboard (`06_invert.py checker --niter 1`):
+- forward run 4 masters in parallel: ~40 s; adjoint (SIMULATION_TYPE 3) 4 masters: 132 s;
+  kernel sum + `xsmooth_sem`: ~60 s.
+- Line search: misfit 11.59 -> 10.09 at 2 % (accepted), 15.10 at 4 %.
+- Sign/scale check (`06_invert.py signcheck`): predicted dchi (sum K_beta x 0.01 x dV) = -0.94;
+  actual central difference [chi(+1 %) - chi(-1 %)]/2 = -1.14; **ratio 1.22, same sign**.
+  The one-sided +1 % difference (+4.93) is dominated by the quadratic term (a 1 % vs change
+  shifts traveltimes by ~0.3-1 s, larger than the residuals), so the central difference is
+  the meaningful comparison; both are reported for the real data.
+- Conclusion: the adjoint-source sign in `05_measure_adjoint.py` and SPECFEM's ln(vs)
+  kernel convention are consistent; no sign flip needed (re-checked on real data in S6).
+
 ## EGF/synthetic pairing table
 (pending)
 
@@ -67,6 +82,9 @@ This file is updated during the night; the last update time is at the bottom.
    this changes nothing numerically.
 5. Kernels are summed over masters in NumPy (same operation as `xcombine_sem`), smoothed with
    `xsmooth_sem` (sigma_h 25 km, sigma_v 8 km).
+7. Sign check uses the central difference of +-1 % vs (vp, rho fixed), not only +1 %
+   (reason above). Line-search misfits are compared on the set of pairs used in both models,
+   and a step is accepted only if that misfit drops and >= 90 % of the measurements survive.
 6. Far-field QC rule kept as configured (distance >= 2 x 3.5 km/s x Tmax). From the station
    geometry alone (max inter-station distance ~310 km) this allows at most ~43 pairs at
    15-30 s, ~101 at 10-25 s and ~200 at 8-20 s, before the SNR test. Not loosened.
@@ -86,4 +104,4 @@ sources around an island; flat free surface.
 - Code: `srilanka_anat/sem.py` (SPECFEM helpers), `srilanka_anat/06_invert.py` (S5-S8 driver).
 - Logs: `$ANAT_ROOT/logs/`; tables: `$ANAT_ROOT/reports/`; figures: `$ANAT_ROOT/figures/`.
 
-_Last update: 2026-12-14 23:10 IST_
+_Last update: 2026-12-14 23:08 IST_
