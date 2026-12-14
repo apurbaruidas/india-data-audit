@@ -151,7 +151,42 @@ what a 3-D model has to explain.
   No flip needed.
 
 ## Iterations
-(pending)
+Steepest descent on ln vs (vp scaled to keep vp/vs, rho fixed); direction = -smoothed K_beta
+normalised so that max |dln vs| = step. Trial steps 2 % and 4 %; from the 10-25 s stage on also the
+minimum of the parabola through 0, 2, 4 % (when it lies inside (0, 4 %)). The best trial is
+accepted if the misfit on the pairs used in both models drops and >= 90 % of the measurements
+survive. Every model is kept (`specfem/models/m01 ...`, trials `m_<model>_<band>_t*`).
+(Status at 04:35 IST: 15-30 s and 10-25 s stages done; 8-20 s running.)
+
+**Data inversion**
+
+| it | band | from -> to | step (max dln vs) | chi before (n) | chi after (n) | chi common before -> after | dt RMS before -> after (s) | accepted | time |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 15-30s | m00 -> m01 | 4.00 % | 82.80 (42) | 13.56 (42) | 82.80 -> 13.56 | 1.986 -> 0.804 | yes | 02:35:59 |
+| 2 | 15-30s | m01 -> m02 | 2.00 % | 13.56 (42) | 12.79 (42) | 13.56 -> 12.79 | 0.804 -> 0.780 | yes | 02:50:11 |
+| 3 | 15-30s | m02 -> m03 | 2.00 % | 12.79 (42) | 10.39 (42) | 12.79 -> 10.39 | 0.780 -> 0.704 | yes | 03:04:13 |
+| 4 | 10-25s | m03 -> m04 | 1.48 % | 33.99 (101) | 20.14 (101) | 33.99 -> 20.14 | 0.820 -> 0.632 | yes | 03:31:41 |
+| 5 | 10-25s | m04 -> m05 | 1.53 % | 20.14 (101) | 17.58 (101) | 20.14 -> 17.58 | 0.632 -> 0.590 | yes | 03:59:10 |
+| 6 | 10-25s | m05 -> m06 | 0.41 % | 17.58 (101) | 16.62 (101) | 17.58 -> 16.62 | 0.590 -> 0.574 | yes | 04:26:49 |
+
+Velocity change of each model w.r.t. m00:
+
+| model | 0-10 km | 10-20 km | 20-36 km | 36-80 km | overall min / max dln vs |
+|---|---|---|---|---|---|
+| m00 | +0.00 (+0.0) | +0.00 (+0.0) | +0.00 (+0.0) | +0.00 (+0.0) | +0.0 / +0.0 % |
+| m01 | +0.49 (+3.0) | +0.67 (+4.0) | +0.69 (+4.0) | +0.18 (+2.5) | -0.0 / +4.0 % |
+| m02 | +0.73 (+4.4) | +1.01 (+5.9) | +1.05 (+5.9) | +0.28 (+3.9) | -0.1 / +5.9 % |
+| m03 | +0.55 (+3.3) | +0.75 (+4.4) | +0.77 (+4.4) | +0.21 (+2.9) | -0.1 / +4.4 % |
+| m04 | +0.78 (+4.6) | +1.02 (+5.7) | +0.95 (+5.7) | +0.23 (+3.3) | -0.1 / +5.7 % |
+| m05 | +0.79 (+4.9) | +1.03 (+6.0) | +0.95 (+6.0) | +0.23 (+3.5) | -0.2 / +6.0 % |
+| m06 | +0.86 (+5.1) | +1.10 (+6.2) | +1.00 (+6.2) | +0.24 (+3.5) | -0.2 / +6.2 % |
+
+Cells: mean dln vs over the whole domain in that depth range (max in brackets), % vs m00.
+
+Figures: `figures/model_m01.png`, `model_m03.png`, `model_m06.png` (dln vs at 5, 15, 25, 40 km),
+`figures/convergence.png`, kernels `figures/kernel_kern_m00_15-30s.png`, `kernel_kern_m03_10-25s.png`,
+waveforms `figures/wave_1A.SL24_15-30s_fwd_m00_fwd_m_m02_15-30s_t2.png` (m00 vs m03) and
+`figures/wave_GE.HALK_10-25s_fwd_m00_fwd_m_m05_10-25s_tp0p41.png` (m00 vs m06).
 
 ## Checkerboard
 (pending)
@@ -198,4 +233,4 @@ sources around an island; flat free surface.
 - Code: `srilanka_anat/sem.py` (SPECFEM helpers), `srilanka_anat/06_invert.py` (S5-S8 driver).
 - Logs: `$ANAT_ROOT/logs/`; tables: `$ANAT_ROOT/reports/`; figures: `$ANAT_ROOT/figures/`.
 
-_Last update: 2026-12-15 02:40 IST_
+_Last update: 2026-12-15 04:35 IST_
