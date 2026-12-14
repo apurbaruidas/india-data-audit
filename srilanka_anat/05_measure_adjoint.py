@@ -88,6 +88,11 @@ def main():
             if int(r[f"keep_{a.band}"]):
                 keep.add(r["pair"])
 
+    # each kept pair is measured once: from its first station (pair name A__B) when both
+    # ends are masters, otherwise from whichever end is a master
+    mfile = os.path.join(C.SPECFEM_RUN, "inputs", "masters.csv")
+    mset = {r["key"] for r in csv.DictReader(open(mfile))} if os.path.exists(mfile) else set()
+
     rows, chi = [], 0.0
     syn_files = glob.glob(os.path.join(a.syn_dir, f"*.?XZ.{a.syn}"))
     if not syn_files:
@@ -98,6 +103,8 @@ def main():
         if rec == a.master:
             continue
         pair = f"{a.master}__{rec}" if f"{a.master}__{rec}" in keep else f"{rec}__{a.master}"
+        if rec in mset and not pair.startswith(a.master + "__"):
+            continue          # measured from the other master
         d_syn = np.loadtxt(f)
         t, s = d_syn[:, 0], d_syn[:, 1]
         dt = t[1] - t[0]
