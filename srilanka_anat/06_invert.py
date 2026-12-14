@@ -402,6 +402,27 @@ def stage_iterate(start, band, egf, syn, niter, prefix="m", first_index=1, obs_r
                                 raw=chi_of(rows))
             say(f"  trial step {step}: chi_common {trials[step]['chi_common']:.2f} "
                 f"(ref {trials[step]['chi0_common']:.2f}) raw {trials[step]['raw']}")
+        # parabola through (0, chi0), (s1, chi1), (s2, chi2) on the common pairs; evaluate its
+        # minimum as a third trial when it lies strictly inside (0, s2) and away from s1, s2
+        s1, s2 = C.STEP_TRIALS
+        c0 = s0["chi"]
+        c1, c2 = trials[s1]["chi_common"], trials[s2]["chi_common"]
+        A = np.array([[0, 0, 1], [s1 ** 2, s1, 1], [s2 ** 2, s2, 1]], float)
+        a2, a1, _ = np.linalg.solve(A, np.array([c0, c1, c2]))
+        if a2 > 0:
+            xs = -a1 / (2 * a2)
+            if 0.002 < xs < s2 and min(abs(xs - s1), abs(xs - s2)) > 0.0025:
+                xs = round(xs, 4)
+                name = f"{prefix}_{model}_{band}_tp{xs * 100:.2f}".replace(".", "p")
+                if not os.path.exists(os.path.join(MODELS, name)):
+                    perturbed_model(model, name, direction, xs)
+                rows = measure_all_after_forward(name, band, egf, syn, masters(), obs_root)
+                common = p0 & used_pairs(rows)
+                trials[xs] = dict(name=name, rows=rows, common=common,
+                                  chi_common=chi_of(rows, common)["chi"],
+                                  chi0_common=chi_of(rows0, common)["chi"], raw=chi_of(rows))
+                say(f"  parabola step {xs}: chi_common {trials[xs]['chi_common']:.2f} "
+                    f"(ref {trials[xs]['chi0_common']:.2f}) raw {trials[xs]['raw']}")
         # accept best trial if it reduces misfit on the common set and keeps >=90 % of data
         best = None
         for step, tr in trials.items():
