@@ -24,7 +24,13 @@ open data (Track C of the PhD plan; stage 1 "data audit" of the review).
   NCS data request, collaboration (NGRI, CSIR-4PI), stations outside India for
   teleseismic work, or a temporary deployment.
 
-## Next tasks
+## Night 1 task (2026-12-14): Sri Lanka noise adjoint tomography
+Open data cannot image South India's crust, so the first SPECFEM draft run uses the open
+Sri Lanka 1A array (30 broadband stations, 2016-17) with ambient-noise cross-correlations.
+Everything is in `srilanka_anat/`; the full brief is `srilanka_anat/RUN_TONIGHT.md`.
+If asked to "run tonight's task", follow that file end to end.
+
+## Earlier next tasks (lower priority than Night 1)
 1. Map `data/india_stations.csv` (stations by access and time coverage) -> `figures/`.
 2. Check which open stations outside India are usable for teleseismic/surface-wave
    paths crossing South India.
