@@ -59,19 +59,20 @@ def pmap(fn, items):
 
 
 # ---------------------------------------------------------------- simulations
+def _forward_one(model, tag, m, save_forward):
+    d = os.path.join(RUNS, tag, m)
+    if os.path.exists(os.path.join(d, "done_fwd")):
+        return d
+    if os.path.exists(d):
+        shutil.rmtree(d)
+    sem.forward(model, tag, m, save_forward)
+    open(os.path.join(d, "done_fwd"), "w").close()
+    return d
+
+
 def forward_all(model, tag, ms, save_forward=False):
     t0 = time.time()
-
-    def one(m):
-        d = os.path.join(RUNS, tag, m)
-        if os.path.exists(os.path.join(d, "done_fwd")):
-            return d
-        if os.path.exists(d):
-            shutil.rmtree(d)
-        sem.forward(model, tag, m, save_forward)
-        open(os.path.join(d, "done_fwd"), "w").close()
-        return d
-    pmap(one, ms)
+    pmap(lambda m: _forward_one(model, tag, m, save_forward), ms)
     say(f"forward {tag}: {len(ms)} masters in {time.time() - t0:.0f} s")
 
 
@@ -118,6 +119,44 @@ def chi_of(rows, pairs=None):
 
 def used_pairs(rows):
     return {(r["master"], r["rec"]) for r in rows if r["status"] == "used"}
+
+
+def _adjoint_one(tag, m):
+    d = os.path.join(RUNS, tag, m)
+    if os.path.exists(os.path.join(d, "done_adj")):
+        return
+    if not glob.glob(os.path.join(d, "SEM", "*.adj")):
+        return
+    sem.adjoint(tag, m)
+    open(os.path.join(d, "done_adj"), "w").close()
+    for f in glob.glob(os.path.join(d, "DATABASES_MPI", "proc*_absorb_field.bin")) + \
+            glob.glob(os.path.join(d, "DATABASES_MPI", "proc*_save_forward_arrays.bin")):
+        os.remove(f)
+
+
+def measure_all_one(tag, band, mtag, m, egf, syn, obs_root):
+    """05 for one master, writing adjoint sources (skipped if the adjoint is already done)."""
+    d = os.path.join(RUNS, tag, m)
+    if os.path.exists(os.path.join(d, "done_adj")) and \
+            os.path.exists(os.path.join(C.REPORT, "meas", mtag, f"{m}_{band}.csv")):
+        return
+    cmd = [sys.executable, os.path.join(HERE, "05_measure_adjoint.py"), "--master", m,
+           "--band", band, "--syn-dir", syn_dir(tag, m), "--egf", egf, "--syn", syn,
+           "--tag", mtag, "--adj-dir", os.path.join(d, "SEM")]
+    if obs_root:
+        cmd += ["--obs-syn-dir", syn_dir(obs_root, m)]
+    r = subprocess.run(cmd, capture_output=True, text=True, cwd=HERE)
+    if r.returncode:
+        raise RuntimeError(r.stderr[-2000:])
+
+
+def collect_rows(tag, band, ms):
+    rows = []
+    for m in ms:
+        f = os.path.join(C.REPORT, "meas", tag, f"{m}_{band}.csv")
+        if os.path.exists(f):
+            rows += list(csv.DictReader(open(f)))
+    return rows
 
 
 def adjoint_all(tag, ms):
@@ -273,11 +312,19 @@ def stage_misfit(model, band, egf, syn, tag=None, ms=None, obs_root=None, mtag=N
 def stage_kernel(model, band, egf, syn, tag=None, obs_root=None):
     ms = masters()
     tag = tag or f"{TAGP}kern_{model}_{band}"
-    forward_all(model, tag, ms, save_forward=True)
-    rows = measure_all(tag, band, tag, ms, adj=True, egf=egf, syn=syn, obs_root=obs_root)
+    t0 = time.time()
+
+    # pipelined per master (forward -> measure -> adjoint) so each master's Stacey
+    # boundary files (~1.9 GB) are still in the page cache when the adjoint reads them
+    # back in reverse order; with all forwards first, the adjoints were I/O-bound.
+    def one(m):
+        _forward_one(model, tag, m, True)
+        measure_all_one(tag, band, tag, m, egf, syn, obs_root)
+        _adjoint_one(tag, m)
+    pmap(one, ms)
+    rows = collect_rows(tag, band, ms)
     s = chi_of(rows)
-    say(f"kernel run {tag}: misfit {s}")
-    adjoint_all(tag, ms)
+    say(f"kernel run {tag}: forward+adjoint {len(ms)} masters in {time.time() - t0:.0f} s; misfit {s}")
     kdir = os.path.join(KERN, tag)
     n = sum_kernels(tag, ms, kdir)
     smooth(model, kdir)
@@ -454,7 +501,7 @@ def main():
         rows, s = stage_misfit(a.model, a.band, a.egf, a.syn)
         save_json(f"misfit_{a.model}_{a.band}.json", s)
     elif a.cmd == "kernel":
-        stage_kernel(a.model, a.band, a.egf, a.syn)
+        stage_kernel(a.model, a.band, a.egf, a.syn, obs_root=a.obs_root)
     elif a.cmd == "signcheck":
         tag = f"{TAGP}kern_{a.model}_{a.band}"
         rows0 = measure_all(tag, a.band, tag, masters(), adj=False, egf=a.egf, syn=a.syn,
