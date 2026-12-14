@@ -76,6 +76,9 @@ def main():
     ap.add_argument("--tag", default="it00")
     ap.add_argument("--cc-min", type=float, default=0.7)
     ap.add_argument("--measure-only", action="store_true")
+    ap.add_argument("--obs-syn-dir", default=None,
+                    help="use synthetics in this dir (same file names) as 'data' "
+                         "instead of EGFs (synthetic tests, S8)")
     a = ap.parse_args()
     tmin, tmax = C.BANDS[a.band]
 
@@ -104,7 +107,10 @@ def main():
         if pair in keep:
             e = np.load(os.path.join(C.EGF, f"{pair}.npz"))
             d_km = float(e["dist_km"])
-            obs = np.interp(t, e["t"], e[a.egf], left=0.0, right=0.0)
+            if a.obs_syn_dir:
+                obs = np.loadtxt(os.path.join(a.obs_syn_dir, os.path.basename(f)))[:, 1]
+            else:
+                obs = np.interp(t, e["t"], e[a.egf], left=0.0, right=0.0)
             sf, of = bp(s, dt, tmin, tmax), bp(obs, dt, tmin, tmax)
             w = window(t, d_km, tmin, tmax)
             if w.sum() > 0:
@@ -127,8 +133,9 @@ def main():
         if a.adj_dir and not a.measure_only:
             os.makedirs(a.adj_dir, exist_ok=True)
             band = cha[:2]
-            # SPECFEM3D_Cartesian names components X, Y, Z (check OUTPUT_FILES)
-            for comp, val in (("Z", adj), ("X", 0 * adj), ("Y", 0 * adj)):
+            # SPECFEM3D 4.1.1 with the UTM projection names channels E, N, Z
+            # (checked in OUTPUT_FILES: *.BXE/BXN/BXZ.semd)
+            for comp, val in (("Z", adj), ("E", 0 * adj), ("N", 0 * adj)):
                 np.savetxt(os.path.join(a.adj_dir, f"{net}.{sta}.{band}{comp}.adj"),
                            np.column_stack([t, val]), fmt="%14.6e")
 

@@ -10,9 +10,10 @@ Writes into specfem/inputs/:
   mesh_summary.txt            domain in degrees and UTM km, NEX_XI/NEX_ETA,
                               vertical layering, suggested DT/NSTEP
 
-FORCESOLUTION syntax changed between SPECFEM versions. The template below is
-the 4.x format; COMPARE IT WITH the example DATA/FORCESOLUTION in the
-installed SPECFEM tree and adapt before use (do not edit SPECFEM source).
+FORCESOLUTION template checked against the installed SPECFEM3D 4.1.1
+(EXAMPLES/.../socal1D/DATA/FORCESOLUTION and src/specfem3D/get_force.f90):
+'hdurorf0:' replaces 'half duration:', and a 'source time function:' line
+(0 = Gaussian) is required. sem.py writes the same format for its runs.
 
 Run:  python3 04_specfem_inputs.py --band 15-30s --nproc 4
 """
@@ -26,10 +27,11 @@ import config as C
 
 FORCE_TEMPLATE = """FORCE  001
 time shift:     0.0000
-half duration:  {hdur:.2f}
+hdurorf0:       {hdur:.2f}
 latorUTM:       {lat:.6f}
 longorUTM:      {lon:.6f}
 depth:          0.0000
+source time function:            0
 factor force source:             1.d15
 component dir vect source E:     0.d0
 component dir vect source N:     0.d0
