@@ -490,7 +490,8 @@ def make_checker_model(name="chk_true", amp=0.05, cell_km=60.0):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["pairing", "misfit", "kernel", "signcheck", "iterate", "checker"])
+    ap.add_argument("cmd", choices=["pairing", "misfit", "kernel", "signcheck", "iterate", "checker",
+                                    "evaluate"])
     ap.add_argument("--master")
     ap.add_argument("--model", default="m00")
     ap.add_argument("--band", default="15-30s")
@@ -535,11 +536,32 @@ def main():
     elif a.cmd == "iterate":
         stage_iterate(a.model, a.band, a.egf, a.syn, a.niter, a.prefix, a.first_index,
                       deadline=deadline)
+    elif a.cmd == "evaluate":
+        stage_evaluate(a.model, a.egf, a.syn)
     elif a.cmd == "checker":
         if not os.path.exists(os.path.join(MODELS, "chk_true")):
             make_checker_model()
         forward_all("chk_true", "fwd_chk_true", masters())
         stage_checker(a.band, a.egf, a.syn, a.niter, deadline)
+
+
+def stage_evaluate(model, egf, syn):
+    """Forward the model for all stations that are a master in any band, then measure every band
+    with that band's masters (tags eval_<model>_<band>). Run only when nothing else uses masters.csv."""
+    inp = os.path.join(sem.SP, "inputs")
+    allm = sorted({r["key"] for b in C.BANDS
+                   for r in csv.DictReader(open(os.path.join(inp, f"masters_{b}.csv")))})
+    tag = f"eval_{model}"
+    forward_all(model, tag, allm)
+    out = {}
+    for b in C.BANDS:
+        shutil.copy(os.path.join(inp, f"masters_{b}.csv"), os.path.join(inp, "masters.csv"))
+        ms = masters()
+        rows = measure_all(tag, b, f"eval_{model}_{b}", ms, egf=egf, syn=syn)
+        out[b] = chi_of(rows)
+        say(f"evaluate {model} {b}: {out[b]}")
+    save_json(f"evaluate_{model}.json", out)
+    return out
 
 
 def stage_checker(band, egf, syn, niter, deadline):
