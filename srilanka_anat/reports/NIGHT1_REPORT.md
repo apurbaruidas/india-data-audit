@@ -128,7 +128,27 @@ band only has pairs at 140-310 km. The residual scatter about the linear trend (
 what a 3-D model has to explain.
 
 ## Kernel and sign check
-(pending)
+- Iteration-0 kernel, 15-30 s, model m00, 14 masters (42 pairs), 02:12-02:29 IST: forward with
+  `SAVE_FORWARD` 168 s (14 masters, 8 at a time), adjoint 763 s, sum + `xsmooth_sem`
+  (sigma_h 25 km, sigma_v 8 km) 66 s. Per master: forward ~85 s and adjoint ~8.5 min when 8 run
+  at once (the adjoint was I/O-bound, see Problems).
+- Kernel (`figures/kernel_kern_m00_15-30s.png` smoothed, `figures/kernel_raw_kern_m00_15-30s.png`
+  raw): **negative everywhere under the array**, largest at ~15-25 km depth, still strong at
+  38 km. With dt < 0 for every pair, a negative K_beta means raising vs lowers the misfit, as it
+  should for a model that is ~3 % too slow. The first update is therefore mainly a bulk speed-up.
+- **Sign/scale check (real data, 4 masters with most measurements: SL24, SL15, SL25, SL21, 22 pairs,
+  chi0 = 53.18 s^2)** (`reports/signcheck_kern_m00_15-30s.json`):
+
+  | quantity | value |
+  |---|---|
+  | predicted dchi = sum K_beta x 0.01 x dV (vs +1 %, vp, rho fixed) | **-29.70** |
+  | actual dchi, +1 % vs | -24.40 (ratio 0.82) |
+  | actual dchi, -1 % vs | +34.48 |
+  | actual central difference [chi(+1 %) - chi(-1 %)]/2 | **-29.44 (ratio 0.99)** |
+
+  Same sign, magnitude within 1 % (central) and 18 % (one-sided). SPECFEM's `beta_kernel` is the
+  kernel w.r.t. ln vs, and the adjoint source in `05_measure_adjoint.py` has the right sign.
+  No flip needed.
 
 ## Iterations
 (pending)
@@ -178,4 +198,4 @@ sources around an island; flat free surface.
 - Code: `srilanka_anat/sem.py` (SPECFEM helpers), `srilanka_anat/06_invert.py` (S5-S8 driver).
 - Logs: `$ANAT_ROOT/logs/`; tables: `$ANAT_ROOT/reports/`; figures: `$ANAT_ROOT/figures/`.
 
-_Last update: 2026-12-15 02:25 IST_
+_Last update: 2026-12-15 02:40 IST_
