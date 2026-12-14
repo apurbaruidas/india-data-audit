@@ -187,32 +187,37 @@ def fig_paths():
 
 
 def fig_conv():
+    """Per-band segments: chi/n and dt RMS before/after each iteration (bands use different pairs)."""
     f = os.path.join(C.REPORT, "inversion_log.csv")
     rows = list(csv.DictReader(open(f)))
-    fig, axs = plt.subplots(1, 3, figsize=(14, 4), constrained_layout=True)
-    for prefix, col in (("m", "C0"), ("c", "C3")):
+    bcol = {"15-30s": "C0", "10-25s": "C2", "08-20s": "C3"}
+    fig, axs = plt.subplots(1, 2, figsize=(13, 4.2), constrained_layout=True)
+    for k, (prefix, title) in enumerate((("m", "data"), ("c", "checkerboard"))):
         rr = [r for r in rows if r["prefix"] == prefix]
-        if not rr:
-            continue
-        lab = "data" if prefix == "m" else "checkerboard"
-        x = np.arange(len(rr) + 1)
-        chi = [float(rr[0]["chi0"])] + [float(r["chi1"]) if r["accepted"] == "True" else np.nan for r in rr]
-        rms = [float(rr[0]["dt_rms0"])] + [float(r["dt_rms1"]) if r["accepted"] == "True" else np.nan for r in rr]
-        ratio = [1.0] + [float(r["chi_common1"]) / float(r["chi_common0"]) if r["accepted"] == "True" else np.nan
-                         for r in rr]
-        xt = ["start"] + [f"{r['to_model'] or 'rej'}\n{r['band']}" for r in rr]
-        axs[0].plot(x, chi, "o-", color=col, label=lab)
-        axs[1].plot(x, rms, "o-", color=col, label=lab)
-        axs[2].plot(x, ratio, "o-", color=col, label=lab)
-        for a in axs:
-            a.set_xticks(x)
-            a.set_xticklabels(xt, fontsize=7)
-    axs[0].set_ylabel("misfit chi (s^2), all used pairs")
+        x = 0
+        for r in rr:
+            col = bcol.get(r["band"], "k")
+            ls = "-" if prefix == "m" else "--"
+            ok = r["accepted"] == "True"
+            y0, y1 = float(r["chi0"]) / max(int(r["n0"]), 1), (float(r["chi1"]) / max(int(r["n1"]), 1) if ok else np.nan)
+            q0, q1 = float(r["dt_rms0"]), (float(r["dt_rms1"]) if ok else np.nan)
+            lab = f"{title} {r['band']}"
+            axs[0].plot([x, x + 1], [y0, y1], "o" + ls, color=col, alpha=1 if prefix == "m" else 0.6,
+                        label=lab if lab not in [l.get_label() for l in axs[0].lines] else None)
+            axs[1].plot([x, x + 1], [q0, q1], "o" + ls, color=col, alpha=1 if prefix == "m" else 0.6,
+                        label=lab if lab not in [l.get_label() for l in axs[1].lines] else None)
+            if prefix == "m":
+                axs[0].text(x + 1, y1 if ok else y0, r["to_model"] or "rejected", fontsize=7)
+            x += 1
+    axs[0].set_ylabel("chi / n = mean(dt^2)/2  (s^2)")
     axs[1].set_ylabel("dt RMS (s)")
-    axs[2].set_ylabel("chi(new)/chi(old) on common pairs")
     for a in axs:
+        a.set_xlabel("iteration")
+        a.set_yscale("log")
+        a.grid(lw=0.3, which="both")
         a.legend(fontsize=8)
-        a.grid(lw=0.3)
+    axs[0].set_title("misfit per measurement, before -> after each iteration")
+    axs[1].set_title("traveltime residual RMS")
     out = os.path.join(C.FIG, "convergence.png")
     fig.savefig(out, dpi=110)
     print("->", out)
