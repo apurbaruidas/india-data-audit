@@ -30,10 +30,38 @@ This file is updated during the night; the last update time is at the bottom.
 - Recovery (01:13-): 1A StationXML (with responses) fetched directly from GEOFON (30 files);
   missing station-days fetched directly from GEOFON/IRIS with `01b_fetch_missing.py`
   (6 parallel requests, ~65 files/min, files kept as written). `01_download.py` now uses
-  `sanitize=False`. Cost: ~1 h of the night.
+  `sanitize=False`. Cost: ~1 h of the night. Gap fill: 3195 day files fetched, 226 have no data
+  at the data centre (real gaps), 0 failures (01:14-01:49 IST).
+- **Final data set: 33 stations, 3716 station-days** (`figures/data_availability.png`).
+  29 stations have the full 123 days; short ones: 1A.SL04 49 days (ends 2016-08-18),
+  1A.SL15 82 days (starts 2016-08-10), 1A.SL14 13 days, 1A.SL30 6 days; SL12 misses one day.
+  There is no SL07 in 1A; there is an SL31. II.PALK has two location codes; one is used per day.
 
 ## Cross-correlations and QC
-(pending)
+- `02_xcorr.py --nproc 32` (one-day timing test: ~2 s per station-day): 123 days, 30-31 stations
+  per day, **526 of 528 pairs stacked** (2 pairs never overlap in time), 01:49-02:05 IST (16 min),
+  no response or read failures.
+- Record sections (`figures/ccf_fulllag_{08-20s,10-25s,15-30s}.png`): a clear Rayleigh arrival
+  on both the causal and acausal side, moving out at ~3.0-3.2 km/s, out to the largest distance
+  (~305 km). Symmetric-component record sections from `03`: `figures/record_section_*.png`.
+- QC (`03_qc_egf.py`, SNR >= 5, far-field distance >= 2 x 3.5 km/s x Tmax):
+
+  | band | pairs kept | masters (>= 3 kept pairs) | far-field distance |
+  |---|---|---|---|
+  | 8-20 s | **199** | 33 | >= 140 km |
+  | 10-25 s | **103** | 24 | >= 175 km |
+  | 15-30 s | **42** | 14 | >= 210 km |
+
+  Almost every far-field pair passes the SNR test (SNR typically 10-80; `figures/snr_vs_distance.png`):
+  **the number of usable pairs is set by the array aperture and the far-field rule, not by
+  noise quality.** The hard stop (< 60 pairs in every band) is not triggered; 15-30 s is below
+  60 on its own. Kept paths: `figures/paths_per_band.png`.
+- **Asymmetry** (`figures/asymmetry_{band}.png`, `reports/asymmetry_{band}.csv`): strong and
+  systematic; |log10(causal/acausal)| up to ~0.8 (a factor 6). The stronger side corresponds to
+  energy travelling towards N-NE and W-NW, i.e. noise sources to the S-SE and E (the open Indian
+  Ocean), consistent with southern-hemisphere swell during the July-October southwest monsoon.
+  Only the symmetric component is used for the inversion tonight; the asymmetry means the
+  EGF is not an unbiased Green's function for every path, which is part of the research question.
 
 ## SPECFEM setup
 - Internal mesher (`xmeshfem3D`), regular mesh, UTM zone 44, domain = `config.DL_BOX`
@@ -68,10 +96,36 @@ checkerboard (`06_invert.py checker --niter 1`):
   kernel convention are consistent; no sign flip needed (re-checked on real data in S6).
 
 ## EGF/synthetic pairing table
-(pending)
+Master 1A.SL24 (most kept pairs), 15-30 s, model m00, 7 pairs measured from this master
+(`reports/pairing_1A.SL24_15-30s.json`):
+
+| EGF | synthetic | median cc | mean dt (s) | std dt (s) | dt slope (s/100 km) |
+|---|---|---|---|---|---|
+| S | semd | 0.963 | -6.66 | 0.81 | -0.74 |
+| S | semv | 0.971 | -2.12 | 0.76 | -0.89 |
+| **-dS/dt** | **semd** | **0.973** | **-2.30** | 0.76 | -0.94 |
+| -dS/dt | semv | 0.938 | +2.10 | 0.72 | -1.08 |
+
+The two theoretically equivalent pairings (-dS/dt with displacement, S with velocity) agree
+(-2.2 s); the other two are offset by about +-4.4 s, about a quarter of the ~20 s dominant period:
+the signature of a wrong pairing. **Chosen: `egf_dS` + `semd`** (highest median cc). Its dt grows
+with distance, so it reflects a velocity difference rather than a fixed phase offset (see below).
 
 ## Initial misfit
-(pending)
+Model m00, all masters forward (33 masters in 283 s), each kept pair measured once,
+cc >= 0.7 (`reports/meas/fwd_m00_<band>/`, figures `figures/dt_fwd_m00_<band>_<band>.png`):
+
+| band | used / kept | chi (s^2) | mean dt (s) | dt RMS (s) | linear fit dt(d): intercept, slope | resid. RMS | median dt/T |
+|---|---|---|---|---|---|---|---|
+| 8-20 s | 195/199 | 375.8 | -1.85 | 1.96 | +0.64 s, -1.35 s/100 km | 0.50 s | -3.0 % |
+| 10-25 s | 101/103 | 220.0 | -1.92 | 2.09 | +1.73 s, -1.76 s/100 km | 0.65 s | -2.7 % |
+| 15-30 s | 42/42 | 82.8 | -1.82 | 1.99 | +2.71 s, -1.93 s/100 km | 0.66 s | -2.4 % |
+
+(dt/T uses T = distance / 3.1 km/s.) Every measurement has dt < 0: the data arrive ~2.5-3 %
+earlier than in the 1-D model at all periods, i.e. the Sri Lankan crust is on average faster
+than `config.MODEL_1D` (vs 3.5/3.8 km/s). The intercepts are poorly constrained because each
+band only has pairs at 140-310 km. The residual scatter about the linear trend (0.5-0.65 s) is
+what a 3-D model has to explain.
 
 ## Kernel and sign check
 (pending)
@@ -92,6 +146,14 @@ checkerboard (`06_invert.py checker --niter 1`):
    this changes nothing numerically.
 5. Kernels are summed over masters in NumPy (same operation as `xcombine_sem`), smoothed with
    `xsmooth_sem` (sigma_h 25 km, sigma_v 8 km).
+8. **Run extended to 10:00 IST at Apurba's request** (message at ~01:40); the brief's 07:00 stop
+   and 08:00 job limit are replaced by: no new iteration after 09:15, all done before 10:00.
+   With the extra time S7 runs three bands (15-30 s, 10-25 s, then 8-20 s, up to 3 iterations
+   each) and S8 runs at 10-25 s (the middle band, 24 masters) for 3 iterations.
+9. Masters per band = stations with >= 3 kept pairs in that band (`04_specfem_inputs.py`);
+   a pair with two masters is measured once, from its first station (changed in `05`), so no
+   pair is counted twice.
+10. EGF/synthetic pairing `egf_dS` + `semd` (table above).
 7. Sign check uses the central difference of +-1 % vs (vp, rho fixed), not only +1 %
    (reason above). Line-search misfits are compared on the set of pairs used in both models,
    and a step is accepted only if that misfit drops and >= 90 % of the measurements survive.
@@ -116,4 +178,4 @@ sources around an island; flat free surface.
 - Code: `srilanka_anat/sem.py` (SPECFEM helpers), `srilanka_anat/06_invert.py` (S5-S8 driver).
 - Logs: `$ANAT_ROOT/logs/`; tables: `$ANAT_ROOT/reports/`; figures: `$ANAT_ROOT/figures/`.
 
-_Last update: 2026-12-14 23:08 IST_
+_Last update: 2026-12-15 02:25 IST_
