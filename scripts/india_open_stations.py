@@ -96,8 +96,16 @@ def network_info(stsvc, net, box):
     except Exception as e:  # noqa: BLE001
         print(f"  {net}: station service failed ({e})", file=sys.stderr)
         return {}
+    if not xml.strip():  # HTTP 204: the centre has no metadata for this query
+        print(f"  {net}: no StationXML from {stsvc}", file=sys.stderr)
+        return {}
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError as e:
+        print(f"  {net}: unreadable StationXML from {stsvc} ({e})", file=sys.stderr)
+        return {}
     out = {}
-    for n in ET.fromstring(xml).findall("s:Network", NS):
+    for n in root.findall("s:Network", NS):
         yr = (n.get("startDate") or "")[:4]
         desc = (n.findtext("s:Description", "", NS) or "").strip()
         nst = n.get("restrictedStatus", "unknown")
