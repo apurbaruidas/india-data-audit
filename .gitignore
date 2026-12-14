@@ -1,0 +1,6 @@
+data/
+figures/
+*.csv
+*.mseed
+*.xml
+__pycache__/
