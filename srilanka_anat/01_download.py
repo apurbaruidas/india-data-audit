@@ -34,7 +34,7 @@ def main():
             chunklength_in_sec=86400, network=net, station=sta, location="*",
             channel=cha, reject_channels_with_gaps=False,
             minimum_length=0.5, minimum_interstation_distance_in_m=0,
-            sanitize=True)
+            sanitize=False)  # Night 1: True deleted ~3000 1A day files when EIDA StationXML failed
         # providers=None -> all known FDSN providers (GFZ/GEOFON, IRIS, ...)
         mdl = MassDownloader(providers=None)
         mdl.download(

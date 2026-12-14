@@ -20,7 +20,17 @@ This file is updated during the night; the last update time is at the bottom.
   Templates from its `EXAMPLES/applications/meshfem3D_examples/socal1D`.
 
 ## Data
-(in progress) 1A (30 stations, HHZ) is served openly by EIDA (GFZ); download started 22:49 IST.
+- 1A (30 stations, HHZ, 100 Hz) is open: EIDA routing -> GEOFON. GE.HALK, GE.MALK (GEOFON) and
+  II.PALK (IRIS, 2 location codes) also open. Window 2016-07-01 to 2016-11-01 (123 days).
+- **Download incident.** `01_download.py` (ObsPy MassDownloader, 22:49-01:13 IST) fetched the 1A
+  day files from EIDA (~15 GB by 23:48), with a few EIDA errors (HTTP 500 at 23:03, timeouts at
+  00:19 and 00:53; 700 day-chunks DOWNLOAD_FAILED). At the end EIDA did not deliver StationXML for
+  any 1A station except SL24/SL30, and with `sanitize=True` the downloader **deleted every waveform
+  without StationXML** (data/raw went from 15 GB to 2.6 GB). HALK/MALK/PALK were complete.
+- Recovery (01:13-): 1A StationXML (with responses) fetched directly from GEOFON (30 files);
+  missing station-days fetched directly from GEOFON/IRIS with `01b_fetch_missing.py`
+  (6 parallel requests, ~65 files/min, files kept as written). `01_download.py` now uses
+  `sanitize=False`. Cost: ~1 h of the night.
 
 ## Cross-correlations and QC
 (pending)
@@ -90,6 +100,8 @@ checkerboard (`06_invert.py checker --niter 1`):
    15-30 s, ~101 at 10-25 s and ~200 at 8-20 s, before the SNR test. Not loosened.
 
 ## Problems and what failed
+- S1 download: waveforms deleted by MassDownloader's sanitize step after EIDA StationXML
+  failures (see Data); recovered by direct fetches from GEOFON.
 - `xmeshfem3D` and `xgenerate_databases` stop if `DATA/FORCESOLUTION`/`STATIONS` are missing,
   and the solver needs `OUTPUT_FILES/values_from_mesher.h`: handled in `sem.py`.
 
