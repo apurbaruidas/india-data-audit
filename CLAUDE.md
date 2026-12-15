@@ -30,6 +30,21 @@ Sri Lanka 1A array (30 broadband stations, 2016-17) with ambient-noise cross-cor
 Everything is in `srilanka_anat/`; the full brief is `srilanka_anat/RUN_TONIGHT.md`.
 If asked to "run tonight's task", follow that file end to end.
 
+### Night 1 result (2026-12-15, details in `srilanka_anat/reports/NIGHT1_REPORT.md`)
+- Data and run:
+  - pipeline works end to end on real data: 33 stations, 4 months; 199/103/42 pairs at
+    8-20/10-25/15-30 s;
+  - SPECFEM3D on CPU; sign check ratio 0.99;
+  - 9 accepted iterations, m00 -> m09.
+- Model:
+  - the crust is ~3 % faster than `config.MODEL_1D` (93 % of the initial misfit is a bulk shift);
+  - m09 has two fast highs (north-central and southwest).
+- Caveats:
+  - the 8-20 s stage degraded 10-30 s slightly (m06 is the most balanced model);
+  - an unexplained +0.3 to +1.3 s period-dependent dt intercept remains;
+  - a 60 km checkerboard is only weakly recovered (correlation 0.4).
+- Next: joint multi-band L-BFGS from m06, ocean layer, full 2016-17 data, synthetic intercept test.
+
 ## Earlier next tasks (lower priority than Night 1)
 1. Map `data/india_stations.csv` (stations by access and time coverage) -> `figures/`.
 2. Check which open stations outside India are usable for teleseismic/surface-wave
