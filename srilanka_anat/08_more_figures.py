@@ -223,7 +223,8 @@ def fig_conv():
     print("->", out)
 
 
-def fig_wave(master, band, tags, egf, syn, nmax=10):
+def fig_wave(master, band, tags, egf, syn, nmax=10, labels=None):
+    labels = labels or tags
     tmin, tmax = C.BANDS[band]
     keep = {r["pair"] for r in csv.DictReader(open(os.path.join(C.REPORT, "egf_qc.csv")))
             if int(r[f"keep_{band}"])}
@@ -258,12 +259,11 @@ def fig_wave(master, band, tags, egf, syn, nmax=10):
                 m = (t >= t1) & (t <= t2)
                 ax.plot(t, i + 0.4 * xo / (np.abs(xo[m]).max() + 1e-30), "k", lw=1.2,
                         label="EGF" if i == 0 else None)
-                ax.axvspan(t1, t2, ymin=0, ymax=1, color="0.92", zorder=0) if i == 0 else None
                 ax.plot([t1, t1], [i - 0.4, i + 0.4], "g", lw=0.6)
                 ax.plot([t2, t2], [i - 0.4, i + 0.4], "g", lw=0.6)
                 mm = m
             ax.plot(t, i + 0.4 * xs / (np.abs(xs[mm]).max() + 1e-30), color=cols[j % 4], lw=0.9,
-                    label=tag if i == 0 else None)
+                    label=labels[j] if i == 0 else None)
         ax.text(2, i + 0.25, f"{rec} {d:.0f} km", fontsize=7)
     ax.set_xlim(0, 200)
     ax.set_yticks([])
@@ -281,6 +281,7 @@ def main():
     ap.add_argument("--band", default="10-25s")
     ap.add_argument("--master")
     ap.add_argument("--tags", default="fwd_m00")
+    ap.add_argument("--labels", default=None, help="legend names, comma-separated")
     ap.add_argument("--egf", default="egf_dS")
     ap.add_argument("--syn", default="semd")
     a = ap.parse_args()
@@ -296,7 +297,8 @@ def main():
     elif a.cmd == "conv":
         fig_conv()
     elif a.cmd == "wave":
-        fig_wave(a.master, a.band, a.tags.split(","), a.egf, a.syn)
+        fig_wave(a.master, a.band, a.tags.split(","), a.egf, a.syn,
+                 labels=a.labels.split(",") if a.labels else None)
 
 
 if __name__ == "__main__":
