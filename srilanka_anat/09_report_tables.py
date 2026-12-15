@@ -3,6 +3,7 @@
 
   python3 09_report_tables.py iters      iterations table (data and checkerboard)
   python3 09_report_tables.py eval       misfit of selected models in every band (from 'evaluate' runs)
+  python3 09_report_tables.py checker [c03]  checkerboard recovery inside the station hull (corr, gain)
   python3 09_report_tables.py models     vs statistics of each accepted model (mean/min/max dln vs by depth)
 """
 import csv
@@ -77,5 +78,29 @@ def models():
     print("\nCells: mean dln vs over the whole domain in that depth range (max in brackets), % vs m00.")
 
 
+def checker(model="c03"):
+    """True vs recovered dln vs at GLL points inside the convex hull of the stations."""
+    import importlib.util
+    from matplotlib.path import Path
+    from scipy.spatial import ConvexHull
+    spec = importlib.util.spec_from_file_location("f7", os.path.join(os.path.dirname(os.path.abspath(__file__)), "07_figures.py"))
+    f7 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(f7)
+    x, y, z = f7.points("m00")
+    vs = lambda m: f7.field(os.path.join(sem.SP, "models", m), "vs")
+    v0 = vs("m00")
+    t, r = vs("chk_true") / v0 - 1, vs(model) / v0 - 1
+    st = np.array([(a, b) for _, a, b in f7.stations_xy()])
+    inside = Path(st[ConvexHull(st).vertices]).contains_points(np.c_[x, y])
+    print(f"| depth | correlation | gain (lsq amplitude ratio) | RMS recovered | RMS true |")
+    print("|---|---|---|---|---|")
+    for lo, hi in ((0, 10), (10, 20), (20, 36), (36, 80)):
+        m = inside & (-z >= lo) & (-z < hi)
+        tt, rr = t[m], r[m]
+        print(f"| {lo}-{hi} km | {np.corrcoef(tt, rr)[0, 1]:.2f} | {(tt @ rr) / (tt @ tt):.2f} | "
+              f"{rr.std() * 100:.2f} % | {tt.std() * 100:.2f} % |")
+    print(f"\nPoints inside the station hull: {inside.mean() * 100:.0f} % of all GLL points.")
+
+
 if __name__ == "__main__":
-    {"iters": iters, "eval": evaluate, "models": models}[sys.argv[1]]()
+    {"iters": iters, "eval": evaluate, "models": models, "checker": checker}[sys.argv[1]](*sys.argv[2:])

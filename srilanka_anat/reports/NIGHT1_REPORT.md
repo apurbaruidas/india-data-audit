@@ -2,10 +2,30 @@
 
 Run by Claude Code on wave1, night of 2026-12-14/15 (IST). Started 22:48 IST.
 Project root `ANAT_ROOT=/Data/apurba/projects/srilanka_anat`; code in this folder.
-This file is updated during the night; the last update time is at the bottom.
+Final version; the run ended at 08:16 IST (evaluation), report finished ~08:30 IST.
 
 ## Summary
-(in progress)
+1. **Real-data adjoint tomography of Sri Lanka worked end to end.** 33 stations, 4 months
+   (Jul-Oct 2016). 526 cross-correlations, 199/103/42 usable pairs at 8-20/10-25/15-30 s.
+   SPECFEM3D runs on CPU (GPUs held by Pawan's sessions). Real-data sign check: ratio 0.99.
+2. **The Sri Lankan crust is ~3 % faster than the 1-D start model**, so 93 % of the initial
+   misfit is a bulk shift. Nine accepted iterations (3 per band) cut the misfit
+   375.8 -> 12.3 s^2 at 8-20 s (dt RMS 1.96 -> 0.35 s) and 220 -> 16.6 at 10-25 s.
+3. **The final model m09 is +3 to +6.5 % faster under the array**, with two fast highs
+   (north-central and southwest). At 8-20 s it also halves the misfit left after the best
+   1-D (straight-line) correction.
+4. **Caveats from the evaluation and the checkerboard.**
+   - The 8-20 s stage slightly degraded the longer bands (m06 is the most balanced model).
+   - A period-dependent constant offset (+0.3 to +1.3 s) remains unexplained.
+   - A +-5 %, 60 km checkerboard at 10-25 s is recovered only as NW-SE stripes (correlation
+     0.4, ~5 % of the amplitude). So the bulk speed-up is robust, but the individual
+     anomalies are at the resolution limit.
+5. **Next:**
+   - joint multi-band L-BFGS inversion from m06, with an ocean layer, a better 1-D start and
+     the full 2016-17 data;
+   - a synthetic test of the intercept;
+   - an 8-20 s checkerboard.
+   For South India the pipeline is ready; the limit is the open data.
 
 ## Environment
 - Machine wave1: 48 cores, 125 GB RAM, `/Data` 900 GB free at start (75 % used).
@@ -263,10 +283,123 @@ Figures (all in `$ANAT_ROOT/figures/`):
     `wave_GE.HALK_10-25s_fwd_m00_fwd_m_m05_10-25s_tp0p41.png` (m00 vs m06).
 
 ## Evaluation of selected models in all bands
-(pending: runs after the checkerboard, ~08:00-08:30 IST)
+After the runner finished, models m00, m03 (end of 15-30 s), m06 (end of 10-25 s) and m09
+(end of 8-20 s) were each run for all 33 masters and measured in all three bands
+(`06_invert.py evaluate`, 07:59-08:16 IST, ~5.5 min per model; `reports/meas/eval_<model>_<band>/`):
+
+| model | band | n used | chi (s^2) | chi/n | mean dt (s) | dt RMS (s) |
+|---|---|---|---|---|---|---|
+| m00 | 08-20s | 195 | 375.84 | 1.927 | -1.85 | 1.96 |
+| m00 | 10-25s | 101 | 220.00 | 2.178 | -1.92 | 2.09 |
+| m00 | 15-30s | 42 | 82.80 | 1.971 | -1.82 | 1.99 |
+| m03 | 08-20s | 196 | 60.12 | 0.307 | -0.62 | 0.78 |
+| m03 | 10-25s | 101 | 33.99 | 0.336 | -0.50 | 0.82 |
+| m03 | 15-30s | 42 | 10.39 | 0.247 | -0.26 | 0.70 |
+| m06 | 08-20s | 196 | 19.42 | 0.099 | -0.16 | 0.45 |
+| m06 | 10-25s | 101 | 16.62 | 0.165 | +0.02 | 0.57 |
+| m06 | 15-30s | 42 | 10.65 | 0.253 | +0.27 | 0.71 |
+| m09 | 08-20s | 196 | 12.28 | 0.063 | +0.03 | 0.35 |
+| m09 | 10-25s | 101 | 18.88 | 0.187 | +0.19 | 0.61 |
+| m09 | 15-30s | 42 | 12.82 | 0.305 | +0.42 | 0.78 |
+
+dt-vs-distance trend of the residuals (straight-line fit; intercept, slope):
+
+| model | 8-20 s | 10-25 s | 15-30 s |
+|---|---|---|---|
+| m00 | +0.64 s, -1.35 s/100 km | +1.73 s, -1.76 s/100 km | +2.71 s, -1.93 s/100 km |
+| m06 | +0.25 s, -0.22 s/100 km | +0.95 s, -0.45 s/100 km | +1.26 s, -0.42 s/100 km |
+| m09 | +0.31 s, -0.15 s/100 km | +0.98 s, -0.38 s/100 km | +1.06 s, -0.27 s/100 km |
+
+**Findings**
+- Every later model fits every band far better than m00. The misfit drops 6-30x, and dt RMS
+  goes from ~2 s to 0.35-0.8 s.
+- **The 8-20 s stage traded the longer periods for the shorter ones.** From m06 to m09:
+  - chi at 8-20 s fell from 19.4 to 12.3;
+  - chi rose at 10-25 s (16.6 -> 18.9) and at 15-30 s (10.6 -> 12.8);
+  - the mean dt at the longer periods went positive (+0.19 s and +0.42 s: the model is now
+    slightly too fast there).
+  Summed over the three bands, chi still falls (46.7 -> 44.0), but the per-band normalised
+  misfit (sum of chi/n) rises (0.52 -> 0.56). **m06 is the most balanced model; m09 is best at
+  8-20 s.** Single-band stages are not enough; the next run should invert all bands jointly
+  (summed kernels, each band weighted by 1/n), which the code already supports through
+  `masters.csv` and the measurement tags.
+- **A constant, period-dependent offset remains.** The residual intercepts are positive and
+  grow with period: about +0.3 s at 8-20 s, +1.0 s at 10-25 s and +1.1-1.3 s at 15-30 s. Over
+  140-310 km the slopes are small. A constant offset at zero distance cannot come from a
+  velocity model, so the inversion absorbs it into the velocities and the paths do not agree.
+  Possible causes, to be tested:
+  1. the phase of the EGF -> Green's function relation (-dS/dt is exact only in the
+     far-field/stationary-phase limit; a residual pi/4-type phase shifts by a fixed fraction
+     of the period);
+  2. the noise-source distribution (one-sided sources bias the symmetric component);
+  3. the differing spectra of the Gaussian source (hdur 2 s) and the whitened EGF inside the
+     band.
+
+  Test: run the same processing on synthetic noise correlations from SPECFEM and measure the
+  intercept.
+- Figures:
+  - residuals of m09: `dt_eval_m09_10-25s_10-25s.png`, `dt_eval_m09_15-30s_15-30s.png`, and
+    `dt_fwd_m_m08_08-20s_tp0p39_08-20s_08-20s.png` (8-20 s);
+  - waveforms m00/m06/m09 for SL24: `wave_1A.SL24_15-30s_eval_m00_eval_m06_eval_m09.png` and
+    `wave_1A.SL24_10-25s_eval_m00_eval_m06_eval_m09.png`. At 15-30 s m06 and m09 overlay almost
+    exactly, both match the EGF phase at all distances to 305 km, and both are much better
+    than m00.
 
 ## Checkerboard
-(running since 06:20 IST: 10-25 s, 24 masters, 3 iterations; results ~08:00)
+Synthetic resolution test (S8) at 10-25 s, the middle band:
+- True model `chk_true`: m00 with +-5 % dln vs in 60 km x 60 km cells (UTM x/y, the same sign
+  at all depths), vp scaled.
+- "Observed" data: synthetics of the true model for the same 24 masters, measured on the same
+  103 kept pairs, noise-free.
+- Inversion from m00 with exactly the same machinery as the data inversion (kernels,
+  smoothing, line search): 3 iterations, 06:20-07:58 IST.
+
+| it | from -> to | step | chi before -> after | dt RMS before -> after (s) |
+|---|---|---|---|---|
+| 1 | m00 -> c01 | 1.37 % (parabola; 2 %: 22.85, 4 %: 33.75) | 25.33 -> 22.19 | 0.701 -> 0.656 |
+| 2 | c01 -> c02 | 0.65 % (parabola; 2 %: 29.26, 4 %: 76.68) | 22.19 -> 19.92 | 0.656 -> 0.622 |
+| 3 | c02 -> c03 | 0.98 % (parabola; 2 %: 20.08, 4 %: 35.74) | 19.92 -> 18.08 | 0.622 -> 0.592 |
+
+Recovery of c03 vs the true checkerboard at GLL points inside the convex hull of the stations
+(`09_report_tables.py checker c03`):
+
+| depth | correlation | gain (lsq amplitude ratio) | RMS recovered | RMS true |
+|---|---|---|---|---|
+| 0-10 km | 0.41 | 0.06 | 0.69 % | 5.00 % |
+| 10-20 km | 0.42 | 0.06 | 0.78 % | 5.00 % |
+| 20-36 km | 0.40 | 0.04 | 0.53 % | 5.00 % |
+| 36-80 km | 0.22 | 0.00 | 0.10 % | 5.00 % |
+
+Figures: `figures/checker_true.png`, `figures/checker_recovered_c03.png` (10 and 24 km),
+`figures/model_c03.png` (4 depths), `figures/convergence.png` (dashed line).
+
+**What this says**
+- **60 km cells are not resolved after 3 steepest-descent iterations.** The recovered pattern is
+  a set of NW-SE elongated stripes, of the right sign where they cross the centre of the array
+  (correlation ~0.4 at 0-36 km). The amplitude is only ~5 % of the true one (max ~1.5 % against 5 %),
+  and the misfit fell by only 29 %. The stripes follow the dominant path direction, the long
+  NW-SE paths between the western stations and the southeast coast (see `paths_per_band.png`).
+  This is classic path smearing from an uneven path coverage plus a gradient that has not
+  converged.
+- Below 36 km there is essentially no recovery (gain 0.00), and the 10 km and 24 km slices
+  look the same. 10-25 s noise traveltimes do not separate the upper and lower crust with
+  this setup.
+- The synthetic checkerboard misfit at m00 (chi 25.3, RMS 0.70 s) is the same size as the 3-D
+  part of the real residuals (RMS 0.5-0.65 s after a straight-line fit). The real data
+  therefore contain structural signal of the size a +-5 % / 60 km heterogeneity produces.
+- Consequences for m09:
+  - the **bulk speed-up (+2.5-3 %, all crustal depths) is robust**, because a uniform change is
+    the best-resolved pattern;
+  - the **two fast highs (~110 km apart) are at the limit of resolution**, and their shape is
+    probably smeared along the path direction;
+  - their **amplitude is a lower bound**;
+  - **depth distribution is not resolved**.
+  Interpret m09 as "the crust under Sri Lanka is ~3 % faster than the 1-D start, with faster
+  blocks in the north-centre and the south-west". Do not interpret it as a map of individual
+  terranes.
+- Improving resolution needs more iterations with L-BFGS, the 8-20 s and shorter bands (more
+  pairs, many at shorter distance), and longer recordings. A checkerboard at 8-20 s
+  (199 pairs) would probably do much better and is the first thing to run next time.
 
 ## Decisions taken
 1. GPUs not used (both host Pawan's processes); CPU runs, 4 ranks each, up to 8 at once
@@ -343,7 +476,34 @@ Figures (all in `$ANAT_ROOT/figures/`):
 - Q = 9999 (no attenuation), so no amplitude information is used or predicted.
 
 ## Next steps
-(pending)
+In order of value for the PhD (Track C) and for turning this into a real result:
+0. **Joint multi-band inversion and the constant offset** (see Evaluation): sum the three
+   band kernels, each band normalised by its number of measurements, starting from m06. First
+   find the origin of the +0.3 to +1.3 s period-dependent intercept with a synthetic
+   noise-correlation test; otherwise the inversion keeps absorbing it into the velocities.
+1. **Better starting model.** Replace `config.MODEL_1D` with a 1-D model fitted to tonight's
+   dispersion. m00 is about 3 % too slow, and a +3 % uniform model (or a 1-D inversion of the
+   m00 dt-vs-distance trend) would take out the bulk shift first, so the 3-D iterations work on
+   structure. Check the published Sri Lanka receiver-function Moho (about 30-40 km) and
+   1A-based studies before the next run.
+2. **Ocean layer and topography.** Turn on the fluid layer (or use a mesh with bathymetry from
+   GEBCO via the internal mesher's interfaces) and topography. This is needed before
+   interpreting anything near the coast at 8-20 s.
+3. **Full deployment period** (1A ran 2016-17; tonight used 4 months). Stacking both monsoons balances the
+   noise source directions, and the causal/acausal asymmetry can then be used to test source
+   bias (for example, invert only paths with |log10 asym| < 0.3 and compare).
+4. **Optimiser**: L-BFGS with the same line search (SeisFlows does this). The optimal
+   steepest-descent step fell to 0.4 % in each band, a sign that curvature information is
+   needed. Add a depth preconditioner (the kernels fall off ~10x from 15 to 38 km).
+5. **Shorter periods (5-12 s)** for the upper crust. The mesh resolves 5.3 s; the far-field
+   rule then allows many more pairs (>= 84 km).
+6. **GPU runs** when the GPUs are free. Each forward would drop from ~85 s to a few seconds,
+   which makes 30+ iterations and a 10 km mesh practical.
+7. **Uncertainty**: repeat the checkerboard at 8-20 s and with 30 km cells. Also run a
+   spike test at depth and a bootstrap over pairs.
+8. For South India (the actual research target): the method and the pipeline work. The
+   limit is data (see the repo findings): the same pipeline can run on an NCS data request
+   or a temporary deployment with no code changes beyond `config.py`.
 
 ## Files
 - Code (this folder):
@@ -363,6 +523,9 @@ Figures (all in `$ANAT_ROOT/figures/`):
     `signcheck_*.json`, `pairing_*.json`, `asymmetry_*.csv`, `meas/<tag>/<master>_<band>.csv`);
   - `logs/` (one log per stage);
   - `figures/`.
-- A few small figures are copied into `srilanka_anat/figures_night1/` (in git).
+- Six small figures are copied into `srilanka_anat/figures_night1/` (in git): `model_m09.png`,
+  `convergence.png`, `checker_true.png`, `checker_recovered_c03.png`, `dt_m09_08-20s.png`,
+  `wave_SL24_15-30s_m00_m06_m09.png`. All other figures: `$ANAT_ROOT/figures/`; the station/event
+  map is `figures/map_stations_events.png` in the repo root (git-ignored).
 
-_Last update: 2026-12-15 06:45 IST_
+_Last update: 2026-12-15 08:30 IST (final)_
